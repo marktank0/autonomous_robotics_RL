@@ -370,6 +370,20 @@ After behavior cloning, continue learning from the real checkpoint-exploration r
 python run_assignment.py train-bc-ppo --bc-policy tmp/bc_human_policy/policy.zip --timesteps 200000 --output-model tmp/bc_ppo_finetuned/model.zip
 ```
 
+Use `--num-workers` to collect PPO rollout steps from multiple parallel environments. In Stable-Baselines3 PPO, the rollout batch collected before each update is:
+
+```text
+num_workers x n_steps
+```
+
+For example, to collect `64` separate `1000`-step runs before each PPO update and optimize that batch for `30` PPO epochs:
+
+```bash
+python run_assignment.py train-bc-ppo --bc-policy tmp/bc_human_policy/policy.zip --max-steps 1000 --num-workers 64 --n-steps 1000 --batch-size 1000 --n-epochs 30 --timesteps 64000 --output-model tmp/bc_ppo_finetuned/model.zip
+```
+
+On Windows, `64` subprocess workers can be heavy. If subprocess startup is unstable, try fewer workers first, such as `--num-workers 8`, or force sequential vectorization with `--vec-env dummy` for debugging.
+
 Roll out the fine-tuned PPO model:
 
 ```bash

@@ -110,6 +110,8 @@ def parse_args():
     train_bc_ppo.add_argument("--entropy-coeff", type=float, default=0.01)
     train_bc_ppo.add_argument("--vf-coef", type=float, default=0.5)
     train_bc_ppo.add_argument("--max-grad-norm", type=float, default=0.5)
+    train_bc_ppo.add_argument("--num-workers", type=int, default=1)
+    train_bc_ppo.add_argument("--vec-env", choices=["auto", "dummy", "subproc"], default="auto")
     train_bc_ppo.add_argument("--seed", type=int, default=0)
     train_bc_ppo.add_argument("--device", default="auto")
     train_bc_ppo.add_argument("--eval-episodes", type=int, default=5)
@@ -353,6 +355,10 @@ def main():
             str(args.vf_coef),
             "--max-grad-norm",
             str(args.max_grad_norm),
+            "--num-workers",
+            str(args.num_workers),
+            "--vec-env",
+            args.vec_env,
             "--seed",
             str(args.seed),
             "--device",

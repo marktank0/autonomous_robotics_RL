@@ -33,6 +33,18 @@ def parse_args():
     parser.add_argument("--entropy-coeff", type=float, default=0.01)
     parser.add_argument("--vf-coef", type=float, default=0.5)
     parser.add_argument("--max-grad-norm", type=float, default=0.5)
+    parser.add_argument(
+        "--num-workers",
+        type=int,
+        default=1,
+        help="Number of parallel SB3 vectorized environments used for PPO rollout collection.",
+    )
+    parser.add_argument(
+        "--vec-env",
+        choices=["auto", "dummy", "subproc"],
+        default="auto",
+        help="Vectorized environment backend. auto uses subproc when --num-workers > 1.",
+    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--eval-episodes", type=int, default=5)
@@ -59,14 +71,14 @@ def parse_args():
 def require_stable_baselines():
     try:
         from stable_baselines3 import PPO
-        from stable_baselines3.common.monitor import Monitor
         from stable_baselines3.common.policies import ActorCriticPolicy
+        from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecMonitor
     except ImportError as exc:
         raise SystemExit(
             "Missing stable-baselines3. Install imitation-learning dependencies with:\n"
             "  pip install imitation stable-baselines3"
         ) from exc
-    return PPO, Monitor, ActorCriticPolicy
+    return PPO, ActorCriticPolicy, DummyVecEnv, SubprocVecEnv, VecMonitor
 
 
 def make_env_config(args, gui=False):
@@ -82,8 +94,29 @@ def make_env_config(args, gui=False):
     }
 
 
-def make_train_env(args, monitor_cls):
-    return monitor_cls(ExploreDrone(make_env_config(args, gui=False)))
+def make_env_fn(args, worker_index):
+    def _init():
+        env = ExploreDrone(make_env_config(args, gui=False))
+        env.reset(seed=args.seed + worker_index)
+        return env
+
+    return _init
+
+
+def make_train_env(args, dummy_vec_env_cls, subproc_vec_env_cls, vec_monitor_cls):
+    if args.num_workers < 1:
+        raise ValueError("--num-workers must be at least 1")
+
+    env_fns = [make_env_fn(args, worker_index) for worker_index in range(args.num_workers)]
+    vec_env_backend = args.vec_env
+    if vec_env_backend == "auto":
+        vec_env_backend = "subproc" if args.num_workers > 1 else "dummy"
+
+    if vec_env_backend == "subproc":
+        vec_env = subproc_vec_env_cls(env_fns, start_method="spawn")
+    else:
+        vec_env = dummy_vec_env_cls(env_fns)
+    return vec_monitor_cls(vec_env)
 
 
 def make_policy_kwargs():
@@ -145,15 +178,16 @@ def save_metadata(path, args, eval_stats):
         },
         "args": vars(args),
         "eval": eval_stats,
+        "rollout_batch_steps": int(args.num_workers * args.n_steps),
     }
     path.write_text(json.dumps(metadata, indent=2))
 
 
 def main():
     args = parse_args()
-    ppo_cls, monitor_cls, actor_critic_policy_cls = require_stable_baselines()
+    ppo_cls, actor_critic_policy_cls, dummy_vec_env_cls, subproc_vec_env_cls, vec_monitor_cls = require_stable_baselines()
 
-    env = make_train_env(args, monitor_cls)
+    env = make_train_env(args, dummy_vec_env_cls, subproc_vec_env_cls, vec_monitor_cls)
     try:
         if args.resume_from:
             model = ppo_cls.load(args.resume_from, env=env, device=args.device)
@@ -182,6 +216,9 @@ def main():
         print("\nFine-tuning BC policy with PPO")
         print(f"  reward mode: {args.reward_mode}")
         print(f"  train timesteps: {args.timesteps}")
+        print(f"  workers/envs: {args.num_workers}")
+        print(f"  steps per worker before PPO update: {args.n_steps}")
+        print(f"  rollout batch before PPO update: {args.num_workers * args.n_steps}")
         print(f"  learning rate: {args.learning_rate}")
         print(f"  entropy coeff: {args.entropy_coeff}")
         print("  actor net: [256, 256] tanh")
