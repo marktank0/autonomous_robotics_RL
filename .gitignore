@@ -20,7 +20,7 @@ miniconda*/
 .micromamba/
 
 # RLlib/Ray training outputs and checkpoints
-Exploring_agent_DRL/tmp/
+# Exploring_agent_DRL/tmp/
 Exploring_agent_DRL/ray_results/
 ray_results/
 **/ray_results/
@@ -40,7 +40,6 @@ events.out.tfevents.*
 exported_frames/
 exported_states/
 *.npy
-*.npz
 *.pkl
 checkpoint*.tar.gz
 *_checkpoint*.tar.gz

@@ -1,0 +1,43 @@
+{
+  "algorithm": "behavioral_cloning",
+  "library": "HumanCompatibleAI imitation",
+  "policy_backend": "stable_baselines3",
+  "ppo_architecture_match": {
+    "fcnet_hiddens": [
+      256,
+      256
+    ],
+    "activation": "tanh",
+    "vf_share_layers": false
+  },
+  "num_trajectories": 13,
+  "num_transitions": 5200,
+  "args": {
+    "demo_dir": "../human_demos",
+    "demo_glob": "*.npz",
+    "policy_path": "tmp/bc_human_policy/policy.zip",
+    "metadata_path": "tmp/bc_human_policy/metadata.json",
+    "epochs": 100,
+    "batch_size": 256,
+    "minibatch_size": null,
+    "learning_rate": 0.0003,
+    "entropy_weight": 0.001,
+    "l2_weight": 0.0,
+    "seed": 0,
+    "device": "auto",
+    "eval_episodes": 5,
+    "eval_steps": 1000,
+    "env_name": "2d_checkpoint_exploration",
+    "reward_mode": "coverage",
+    "max_steps": 400,
+    "spawn_mode": "random",
+    "spawn_index": 0,
+    "rooms_layout_path": ""
+  },
+  "eval": {
+    "mean_return": 0.8736993509366127,
+    "max_return": 1.2161955517835044,
+    "mean_checkpoints": 2.8,
+    "max_checkpoints": 5
+  }
+}
