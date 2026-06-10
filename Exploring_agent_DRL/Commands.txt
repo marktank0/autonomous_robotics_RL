@@ -1,0 +1,8 @@
+# Train BC
+python run_assignment.py train-bc --demo-dir ../human_demos --epochs 100    
+
+# Test BC run
+python run_assignment.py rollout-bc --policy tmp/bc_human_policy/policy.zip --steps 1000 --max-steps 1000
+
+# Record demo runs with random spawn
+python Explore-Agent/explore_agent/envs/start_human.py --spawn-mode random --max-steps 400 --demo-path ../human_demos/coverage_random_spawns.npz

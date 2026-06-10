@@ -263,6 +263,36 @@ python Explore-Agent/explore_agent/envs/start_human.py
 
 Use the arrow keys to drive. Press `r` to reset.
 
+The human-driving script records demonstrations by default for imitation learning. Complete demo chunks are `400` steps by default, matching the PPO training episode length:
+
+```bash
+python Explore-Agent/explore_agent/envs/start_human.py --demo-path human_demos/coverage_human.npz
+```
+
+For longer fixed chunks, use:
+
+```bash
+python Explore-Agent/explore_agent/envs/start_human.py --max-steps 800 --demo-path human_demos/coverage_human_800.npz
+```
+
+Each saved trajectory uses the same environment-facing action vector as PPO:
+
+```text
+obs:  float32, shape (T + 1, 27)
+acts: float32, shape (T, 2), action = [propulsion, rotation]
+rews: float32, shape (T,)
+```
+
+When `--max-steps` is reached, the script saves that trajectory and starts a new one. Pressing `r` resets the environment. Closing the window saves completed trajectories. If you reset or close before the current chunk reaches `--max-steps`, the partial chunk is discarded by default; add `--keep-incomplete` if you want to keep partial chunks. Use `--no-rule-max-steps` for arbitrary-length demos, or `--no-record` for manual driving without saving. The default `.npz` file can be loaded by HumanCompatibleAI `imitation`:
+
+```python
+from imitation.data import serialize
+
+trajectories = serialize.load_with_rewards("human_demos/coverage_human.npz")
+```
+
+If `imitation` is installed in the active environment, `--save-format hf --demo-path human_demos/coverage_human_hf` writes the current native HuggingFace Dataset trajectory format via `imitation.data.serialize.save`.
+
 ## Training Commands
 
 Default PPO. Start here:
@@ -296,6 +326,69 @@ You can also call the training script directly:
 ```bash
 python Explore_PPO_agent_training.py --iterations 500 --num-workers 4 --num-gpus 0 --env-name 2d_checkpoint_exploration --reward-mode coverage --max-steps 400 --entropy-coeff 0.1 --train-batch-size 2000 --checkpoint-dir tmp/ppo_entropy_010
 ```
+
+### Behavior Cloning from Human Demos
+
+Human demos recorded with `start_human.py` can be used for behavioral cloning with the HumanCompatibleAI `imitation` library. The BC policy uses the closest Stable-Baselines3 equivalent of the default RLlib PPO network:
+
+```text
+actor MLP:  [256, 256] with tanh activations
+critic MLP: [256, 256] with tanh activations
+```
+
+Install the imitation dependencies if your environment was created before this option was added:
+
+```bash
+pip install imitation stable-baselines3
+```
+
+Train BC from all `.npz` files in the repository-level `human_demos` folder:
+
+```bash
+python run_assignment.py train-bc --demo-dir ../human_demos --epochs 100 --policy-path tmp/bc_human_policy/policy.zip
+```
+
+Roll out the behavior-cloned policy:
+
+```bash
+python run_assignment.py rollout-bc --policy tmp/bc_human_policy/policy.zip --steps 1000 --max-steps 1000 --render-fps 30
+```
+
+For a terminal-only rollout:
+
+```bash
+python run_assignment.py rollout-bc --policy tmp/bc_human_policy/policy.zip --steps 1000 --max-steps 1000 --no-gui
+```
+
+The BC policy is a Stable-Baselines3/imitation policy, not an RLlib checkpoint. Use `rollout-bc` for it, and use `rollout` for PPO/DDPG RLlib checkpoints.
+
+### PPO Fine-Tuning After BC
+
+After behavior cloning, continue learning from the real checkpoint-exploration reward with Stable-Baselines3 PPO initialized from the BC policy:
+
+```bash
+python run_assignment.py train-bc-ppo --bc-policy tmp/bc_human_policy/policy.zip --timesteps 200000 --output-model tmp/bc_ppo_finetuned/model.zip
+```
+
+Roll out the fine-tuned PPO model:
+
+```bash
+python run_assignment.py rollout-sb3-ppo --model tmp/bc_ppo_finetuned/model.zip --steps 1000 --max-steps 1000 --render-fps 30
+```
+
+Terminal-only rollout:
+
+```bash
+python run_assignment.py rollout-sb3-ppo --model tmp/bc_ppo_finetuned/model.zip --steps 1000 --max-steps 1000 --no-gui
+```
+
+To keep training an existing SB3 PPO fine-tune checkpoint:
+
+```bash
+python run_assignment.py train-bc-ppo --resume-from tmp/bc_ppo_finetuned/model.zip --timesteps 200000 --output-model tmp/bc_ppo_finetuned/model_resume.zip
+```
+
+This path uses the same `ExploreDrone` environment and `coverage` reward as the assignment, but the checkpoint format is Stable-Baselines3. Use `rollout-sb3-ppo` for these models, not the RLlib `rollout` command.
 
 ### Training Length per PPO Iteration
 

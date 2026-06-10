@@ -12,6 +12,8 @@ dependencies:
   - pytorch::cpuonly
   - pip:
       - -e ./Explore-Agent
+      - imitation
+      - stable-baselines3
       - tensorboard
 variables:
   PYTHONNOUSERSITE: "1"
