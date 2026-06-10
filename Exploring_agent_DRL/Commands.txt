@@ -6,3 +6,11 @@ python run_assignment.py rollout-bc --policy tmp/bc_human_policy/policy.zip --st
 
 # Record demo runs with random spawn
 python Explore-Agent/explore_agent/envs/start_human.py --spawn-mode random --max-steps 400 --demo-path ../human_demos/coverage_random_spawns.npz
+
+# run fine tune on many workers
+python run_assignment.py train-bc-ppo --bc-policy tmp/bc_human_policy/policy.zip --max-steps 1000 --num-workers 64 --n-steps 1000 --batch-size 1000 --n-epochs 30 --timesteps 64000 --output-model tmp/bc_ppo_finetuned/model.zip
+
+# command for model_30.zip:
+python run_assignment.py train-bc-ppo --bc-policy tmp/bc_human_policy/policy.zip --max-steps 1000 --num-workers 32 --n-steps 1000 --batch-size 1000 --n-epochs 5 --timesteps 320000 --output-model tmp/bc_ppo_finetuned/model_30.zip
+python Explore_PPO_SB3_finetune.py --bc-policy tmp/bc_human_policy/policy.zip --output-model tmp/bc_ppo_finetuned/model_30.zip --metadata-path tmp/bc_ppo_finetuned/metadata.json --timesteps 320000 --learning-rate 3e-05 --n-steps 1000 --batch-size 1000 --n-epochs 5 --gamma 0.99 --gae-lambda 0.95 --clip-range 0.2 --entropy-coeff 0.01 --vf-coef 0.5 --max-grad-norm 0.5 --num-workers 32 --vec-env auto --seed 0 --device auto --eval-episodes 5 --eval-steps 1000 --env-name 2d_checkpoint_exploration --reward-mode coverage --max-steps 1000 --spawn-mode random --spawn-index 0
+
